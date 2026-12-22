@@ -78,27 +78,9 @@ type X402FetchModule = {
   ) => typeof fetch;
 };
 
-/**
- * `x402-fetch` is an optional peer dependency: it pulls in wagmi, WalletConnect
- * and AppKit, which a consumer paying with credits never touches. Loading it
- * through a dynamic import means the SDK, credit-paid uploads and the x402
- * price routes all work without the package installed — only a caller that
- * actually attempts an x402 payment needs it present.
- *
- * Held behind a swappable reference (rather than called directly) so tests can
- * stand in for the dynamic import without uninstalling the package. See
- * {@link __setX402FetchLoaderForTests}.
- */
-// The cast is the boundary: the peer's own `Signer` union is wider than what
-// this SDK ever passes, and naming it here would put the package back into the
-// published types.
-const loadPeer = () =>
-  import('x402-fetch') as unknown as Promise<X402FetchModule>;
-
-let importX402Fetch: () => Promise<X402FetchModule> = loadPeer;
-
 // Cached so an upload loop that pays repeatedly over x402 only imports once.
 let x402FetchModule: Promise<X402FetchModule> | undefined;
+let testX402FetchLoader: (() => Promise<X402FetchModule>) | undefined;
 
 /**
  * Resolves the optional peer before an upload starts signing or sending, so a
@@ -109,17 +91,27 @@ export async function requireX402Fetch(): Promise<void> {
   await loadX402Fetch();
 }
 
-async function loadX402Fetch(): Promise<X402FetchModule> {
-  if (x402FetchModule === undefined) {
-    x402FetchModule = importX402Fetch().catch((cause) => {
-      throw new Error(
-        'x402 payments need the optional peer dependency x402-fetch. ' +
-          'Install it with: npm install x402-fetch',
-        { cause },
-      );
-    });
-  }
+function loadX402Fetch(): Promise<X402FetchModule> {
+  x402FetchModule ??= importX402Fetch();
   return x402FetchModule;
+}
+
+async function importX402Fetch(): Promise<X402FetchModule> {
+  try {
+    if (testX402FetchLoader) {
+      return await testX402FetchLoader();
+    }
+
+    // Webpack marks an import inside try/catch as optional, so consumers
+    // paying with credits can bundle the SDK without installing this peer.
+    return (await import('x402-fetch')) as unknown as X402FetchModule;
+  } catch (cause) {
+    throw new Error(
+      'x402 payments need the optional peer dependency x402-fetch. ' +
+        'Install it with: npm install x402-fetch',
+      { cause },
+    );
+  }
 }
 
 /**
@@ -130,7 +122,7 @@ async function loadX402Fetch(): Promise<X402FetchModule> {
 export function __setX402FetchLoaderForTests(
   loader?: () => Promise<X402FetchModule>,
 ): void {
-  importX402Fetch = loader ?? loadPeer;
+  testX402FetchLoader = loader;
   x402FetchModule = undefined;
 }
 
