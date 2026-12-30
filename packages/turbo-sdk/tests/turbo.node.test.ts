@@ -2165,6 +2165,13 @@ describe('Node environment', () => {
       assert.equal(twoDecimalCurrency.amount, 1043);
     });
 
+    it('should construct with values that floating point numbers cannot represent', () => {
+      assert.equal(USD(19.99).amount, 1999);
+      assert.equal(USD(0.07).amount, 7);
+      assert.equal(USD(1.1).amount, 110);
+      assert.equal(USD(9999.99).amount, 999999);
+    });
+
     it('should construct with a zero decimal value', () => {
       const twoDecimalCurrency = USD(764);
       assert.equal(twoDecimalCurrency.type, 'usd');

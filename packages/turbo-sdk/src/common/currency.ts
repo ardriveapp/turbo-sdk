@@ -56,7 +56,8 @@ export class TwoDecimalCurrency extends ZeroDecimalCurrency {
   }
 
   protected assertDecimalPlaces(a: number) {
-    if ((a * 100) % 1 !== 0) {
+    // 19.99 * 100 is 1998.9999999999998, so allow for the floating point error
+    if (Math.abs(a * 100 - Math.round(a * 100)) > 1e-6) {
       throw new ProvidedInputError(
         `${this.type} currency amount must have two decimal places`,
       );
@@ -64,7 +65,7 @@ export class TwoDecimalCurrency extends ZeroDecimalCurrency {
   }
 
   get amount() {
-    return this.a * 100;
+    return Math.round(this.a * 100);
   }
 }
 

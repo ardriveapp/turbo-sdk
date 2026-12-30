@@ -34,7 +34,7 @@ function openUrl(url: string) {
     exec(`start "" "${url}"`, { windowsHide: true });
   } else {
     // Linux/Unix
-    open(url);
+    exec(`xdg-open "${url}"`);
   }
 }
 
